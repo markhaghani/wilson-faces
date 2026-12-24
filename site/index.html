@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Teton Pass powder map</title>
+<meta name="claude:search" content="Interactive 3D terrain map of Teton Pass, Wyoming with 42 named backcountry ski slopes such as Edelweiss Bowl and Glory Bowl. Rotate the snow-covered mountains, pick a day, and compare slopes by an estimated powder score with new snow, wind, sun and avalanche danger. Similar to a ski conditions dashboard or a 3D ski touring map.">
+<meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101b2b);--ink:light-dark(#10233c,#edf3fa);--mut:light-dark(#51627a,#a5b5ca);--line:light-dark(#d5dde8,#2a3a52);--soft:light-dark(#edf2f8,#1a2940);--pick:light-dark(#1f56c4,#86b2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif;display:grid;grid-template-columns:minmax(330px,390px) minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+#side{overflow-y:auto;padding:18px 18px 28px;border-right:1px solid var(--line)}
+h1{font-size:26px;line-height:1.05;margin:0 0 6px;font-weight:800}h2{font-size:22px;line-height:1.1;margin:0;font-weight:800}h3{font-size:16px;margin:18px 0 6px}
+p{margin:0 0 10px}.mut{color:var(--mut)}small,.s{font-size:14px}a{color:var(--pick)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:10px;padding:3px;margin:12px 0}
+.seg button{border:0;background:none;border-radius:8px;min-height:44px;padding:4px 6px;font-size:15px;line-height:1.15}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.warn{background:#ffe94d;color:#1c1a05;border-radius:10px;padding:10px 12px;margin:12px 0;font-size:15px}.warn a{color:#1c1a05;font-weight:600}.warn b{display:block}
+.row{display:flex;gap:8px;margin:12px 0 6px}.row input,.row select{min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 10px;font-size:16px}.row input{flex:1}
+ol{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;border-bottom:1px solid var(--line)}
+.star{border:0;background:none;width:44px;height:48px;display:grid;place-items:center}.star svg{width:20px;height:20px;fill:none;stroke:var(--mut);stroke-width:1.7}.star[aria-pressed=true] svg{fill:var(--pick);stroke:var(--pick)}
+.slope{border:0;background:none;text-align:left;padding:8px 6px 8px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;min-height:52px}
+.slope b{font-weight:600}.slope i{font-style:normal;font-size:14px;color:var(--mut);grid-column:1}
+.num{grid-row:1/3;grid-column:2;font-weight:800;font-size:19px;color:#fff;min-width:46px;text-align:center;border-radius:8px;padding:5px 6px 3px}
+.tag{display:inline-block;border-radius:5px;padding:1px 6px 0;font-size:13px;font-weight:600;border:1px solid #0003}
+#detail header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin:8px 0 10px}
+.back{border:1px solid var(--line);background:none;border-radius:9px;min-height:44px;padding:0 14px;font-weight:600}
+.bar{display:grid;grid-template-columns:128px minmax(0,1fr) 66px;gap:8px;align-items:center;font-size:15px;margin:6px 0}.bar div{height:12px;border-radius:6px;background:var(--soft);overflow:hidden}.bar div i{display:block;height:100%;background:var(--pick)}.bar span:last-child{text-align:right}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:12px 0}dt{font-size:14px;color:var(--mut)}dd{margin:0;font-weight:600}
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;align-items:end;text-align:center;font-size:13px}.days div{display:flex;flex-direction:column;justify-content:flex-end}.days u{display:block;background:var(--pick);border-radius:3px 3px 0 0;text-decoration:none;min-height:1px}.days .f u{background:repeating-linear-gradient(135deg,var(--pick) 0 3px,transparent 3px 6px);border:1px solid var(--pick)}.days em{font-style:normal;border-top:1px solid var(--line);padding-top:4px;color:var(--mut)}
+details{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}summary{font-weight:600;cursor:pointer;min-height:32px}
+#map{position:relative;overflow:hidden;background:linear-gradient(#5d8fc4,#d3e3f1 70%)}#map canvas{display:block;touch-action:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;pointer-events:auto;border:0;background:#fff;color:#10233c;border-radius:7px;padding:4px 8px 3px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 1px 5px #0a1a3055;will-change:transform}.lab b{margin-left:6px;border-radius:4px;color:#fff;padding:1px 5px 0}.lab.on{background:#10233c;color:#fff}.lab.place{background:none;box-shadow:none;color:#10233c;font-weight:800;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 8px #fff;pointer-events:none}
+.tools{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}.tools>*{pointer-events:auto;margin:0;background:var(--bg);box-shadow:0 2px 10px #0a1a3040;border-radius:11px}.tools .seg button{padding:4px 12px}
+.tog{border:0;min-height:50px;padding:0 14px;font-size:15px}.tog[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.nav{position:absolute;right:12px;bottom:14px;display:grid;gap:6px}.nav button{width:46px;height:46px;border:0;border-radius:11px;background:var(--bg);box-shadow:0 2px 10px #0a1a3040;display:grid;place-items:center}.nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+#key{position:absolute;left:12px;bottom:14px;background:var(--bg);border-radius:11px;padding:9px 13px 8px;font-size:14px;box-shadow:0 2px 10px #0a1a3040;max-width:calc(100% - 84px)}#key .g{height:10px;border-radius:5px;margin:5px 0 3px;width:230px;max-width:100%}#key .e{display:flex;justify-content:space-between}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-weight:600;color:#10233c;background:#d3e3f1;padding:20px}#load progress{width:240px;margin:10px auto}
+@media(max-width:820px){body{display:flex;flex-direction:column;overflow:auto;height:auto}#map{order:-1;height:56vh;min-height:360px;width:100%;flex:none}#side{overflow:visible;border:0;padding:16px}.tools .seg button{padding:4px 9px;font-size:14px}}
+.nums{grid-row:1/3;grid-column:2;display:flex;gap:5px}.nums .num{grid-row:auto;grid-column:auto}.num.av{border:1px solid #0003}
+.heads{display:grid;grid-template-columns:44px 1fr auto auto;gap:0 10px;font-size:13px;color:var(--mut);margin-top:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 14px}.two div{background:var(--soft);border-radius:10px;padding:10px 12px}.two b{display:block;font-size:24px;line-height:1.1;font-weight:800}.two span{font-size:14px}
+.why{list-style:none;padding:0;margin:0 0 10px;font-size:15px}.why li{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.why b{white-space:nowrap}
+.main{width:100%;border:0;border-radius:10px;background:var(--pick);color:var(--bg);min-height:46px;font-weight:600}
+#ask{background:var(--soft);border-radius:12px;padding:12px;margin:12px 0}.qs{display:flex;flex-wrap:wrap;gap:6px}.qs button{border:1px solid var(--line);background:var(--bg);border-radius:9px;min-height:44px;padding:4px 11px;font-size:15px;text-align:left}
+.said{margin-top:12px;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}.said b{display:block}#ask form{display:flex;gap:6px;margin-top:10px}#ask input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 10px}#ask form button{border:0;border-radius:9px;background:var(--ink);color:var(--bg);padding:0 14px;font-weight:600}
+#how{position:fixed;inset:0;z-index:9;overflow:auto;background:var(--bg);padding:22px 20px 60px}#how article{max-width:720px;margin:auto}#how h1{font-size:34px;margin:22px 0 10px}#how h2{margin:34px 0 8px}#how li{display:list-item;border:0;margin:4px 0}#how ul{padding-left:22px;margin:0 0 12px}#how table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:15px}#how th,#how td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}#how .chip{display:inline-block;min-width:74px;text-align:center;border-radius:6px;padding:3px 7px 1px;font-weight:600}#how svg{width:100%;height:auto;display:block;margin:12px 0}[hidden]{display:none!important}
+</style></head><body>
+<main id="side"><h1>Teton Pass powder map</h1><p id="find"></p>
+<div class="seg" id="days" role="group" aria-label="Day"></div><div id="avy"></div>
+<section id="list"><div class="row"><input id="q" type="search" placeholder="Search slopes" aria-label="Search slopes"><select id="side-pick" aria-label="Area"><option value="">All areas</option><option value="South">South side</option><option value="Glory">Mount Glory</option><option value="Taylor">Taylor Mtn</option></select></div><div class="heads" id="heads"></div><ol id="rows"></ol></section>
+<section id="detail" hidden></section>
+<p style="margin-top:18px"><a href="#how"><b>How the two scores work</b></a></p>
+</main>
+<div id="map"><div id="labels"></div>
+<div class="tools"><div class="seg" id="layers" role="group" aria-label="Map colours"></div><button class="tog" id="contour" aria-pressed="false">Contour lines</button><button class="tog" id="summer" aria-pressed="false">Summer photo</button></div>
+<div id="key"></div><div class="nav"><button id="north" aria-label="Turn map to north" title="Turn map to north"><svg id="needle" viewBox="0 0 24 24"><path d="M12 3 7 20l5-4 5 4z" fill="currentColor"/></svg></button><button id="zin" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="home" aria-label="Show all slopes" title="Show all slopes"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+<div id="load"><span id="loadt">Loading terrain</span><progress id="prog" max="100" value="0"></progress></div></div>
+<section id="how" hidden aria-label="How the two scores work"><article><a class="back" href="#" id="how-back" style="display:inline-grid;place-items:center;text-decoration:none">Back to the map</a>
+<h1>How the two scores work</h1>
+<p>Each slope gets two separate numbers. One says how good the snow could be. The other says how much avalanche concern there is. They never mix: a slope can score high on both.</p>
+<div class="warn"><b>These scores do not tell you that a slope is safe.</b>They are computer estimates. Nobody measures the snow on these slopes. Read the <a href="https://bridgertetonavalanchecenter.org/forecasts/#/tetons">official forecast</a>, carry rescue gear, and check the snow yourself.</div>
+<h2>Powder score</h2><p>0 to 100. Higher means softer, deeper snow. It adds four parts.</p>
+<table><tr><th>Part</th><th>Points</th><th>What lowers it</th></tr><tr><td>Soft snow</td><td>45</td><td>Little new snow, settling with time, wind that removes or packs it</td></tr><tr><td>Low wind damage</td><td>20</td><td>Gusts above 20 mph on open, exposed or wind-loaded ground</td></tr><tr><td>Low sun damage</td><td>20</td><td>Direct sun on the slope, more so when the air is warm</td></tr><tr><td>Cold</td><td>15</td><td>Air above 31 °F</td></tr></table>
+<p>The model steps through every hour of the past 7 days and the forecast. New snow covers old damage. Today uses the time of the last update. Later days use 10 am.</p>
+<h2>Why the top can ski worse</h2>
+<svg viewBox="0 0 720 250" role="img" aria-label="Wind crosses a ridge from the west and drops dense snow just below the top of the east side. Softer snow lies lower down."><g fill="none" stroke="currentColor"><path d="M10 215 L300 70 Q325 58 350 76 L700 222" stroke-width="3"/><path d="M40 80 H255 M25 108 H195 M10 136 H138" stroke-width="2"/><path d="m247 74 9 6-9 6 M187 102l9 6-9 6 M130 130l9 6-9 6" stroke-width="2"/></g><path d="M335 62 Q400 66 455 119 L350 76Z" fill="#b9661f"/><path d="M462 113 Q590 160 690 205 L692 218 L456 120Z" fill="#2a62d6"/><g fill="currentColor" font-size="17"><text x="40" y="58">Wind from the west</text><text x="415" y="62">Top: dense, wind-packed</text><text x="560" y="140">Lower: softer</text><text x="40" y="238">Snow stripped</text></g></svg>
+<p>Wind breaks snow crystals into small grains and drops them on the sheltered side, mostly just below the ridge. That snow is dense. One <a href="https://www.cambridge.org/core/services/aop-cambridge-core/content/view/6778FF898FAEFC71475A812C2ED9E7AE/S0260305500011629a.pdf/structure-and-wind-transport-of-seasonal-snow-on-the-arctic-slope-of-alaska.pdf">Arctic study</a> measured new snow near 100 kg/m³ and wind slab at 400 to 500 kg/m³. So the model counts wind-dropped snow as packed, not as powder.</p>
+<p>Each slope is scored twice: the top third and the lower two thirds. The slope score is one third top and two thirds lower. Great White Hump is a clear example of a slope with a packed top.</p>
+<p>A bowl is not always sheltered. An open bowl below a windy ridge collects packed snow. Trees slow the wind, so snow among trees stays lighter.</p>
+<h2>Does the sun hit east-facing slopes?</h2><p>Yes, in the morning. For each slope and date, the model finds the sun's position every 10 minutes. It checks whether a ridge blocks it, then how squarely the light lands. South faces take the most sun. East faces take morning sun. Some north and northeast bowls get no direct sun in late December.</p>
+<p>In December the sun is low and the air is usually cold, so damage is slow. By March the same east face can form a crust in one clear morning. The 3 pm score shows what a day of sun does.</p>
+<h2>Avalanche score</h2><p>0 to 100. Higher means more concern. The official danger rating for the slope's elevation sets the range. The slope itself sets the place inside that range, so this score never goes below the official rating.</p>
+<table id="classes"></table>
+<p>These things move a slope up inside its range:</p><ul><li>Steep ground of 27° or more</li><li>An avalanche problem that the forecast lists for this direction and elevation</li><li>Wind that dropped snow here in the past 3 days</li><li>Air above freezing</li></ul>
+<p><b>Days with no official rating</b> show "estimate". They start at Moderate or at the last known rating if that is higher. New snow can then only raise them. The Avalanche Center has not checked these estimates.</p>
+<p>The score cannot see weak layers, people above you, or steeper slopes that connect to yours.</p>
+<h2>What this can get wrong</h2><ul><li>The points and wind rules are our own judgment. They are not yet checked against real ski days.</li><li>Weather comes from a model, not from sensors on the slope. Ridge gusts can be much stronger.</li><li>Tracks from other skiers are not counted. A popular slope can be skied out.</li><li>Slope shapes are approximate. They are not routes or boundaries.</li></ul>
+<h2>Sources</h2><p><a href="https://bridgertetonavalanchecenter.org/forecasts/#/tetons">Bridger-Teton Avalanche Center</a> for danger ratings and problems. <a href="https://open-meteo.com/">Open-Meteo</a> for hourly weather. <a href="https://wcc.sc.egov.usda.gov/nwcc/site?sitenum=689">USDA SNOTEL</a> for measured snow depth. <a href="https://avalanche.state.co.us/wind-slab">Colorado Avalanche Information Center</a> for how wind slabs form. <a href="https://avalanchemapping.org/images/Tetonpassweb.pdf">Avalanche Mapping</a> for slope names and positions. USGS for imagery and elevation.</p></article></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const DANGER=[['No rating','#c9d1db','#10233c'],['Low','#50b848','#06210a'],['Moderate','#ffe94d','#1c1a05'],['Considerable','#f7941e','#211000'],['High','#e02027','#fff'],['Extreme','#111','#fff']];
+const STOPS=[[20,[138,106,78]],[45,[28,124,128]],[60,[16,118,196]],[75,[38,78,196]],[90,[104,32,176]]];
+const ramp=v=>{let a=STOPS[0];for(const b of STOPS){if(v<=b[0]){const t=b===a?0:Math.max(0,(v-a[0])/(b[0]-a[0]));return a[1].map((c,i)=>Math.round(c+(b[1][i]-c)*t))}a=b}return a[1]};
+const rgb=v=>`rgb(${ramp(v)})`,word=v=>v>=80?'Excellent':v>=60?'Good':v>=40?'Fair':'Poor';
+const RANGE=[[],[10,34],[35,59],[60,79],[80,94],[95,100]],cls=v=>v>=95?5:v>=80?4:v>=60?3:v>=35?2:1;
+const avPill=(g,big)=>{const d=DANGER[cls(g.score)];return `<span class="num av" title="${g.official?'Official rating':'Estimate, no official rating'}" style="background:${d[1]};color:${d[2]}${big?';font-size:28px;padding:8px 12px 5px':''}">${g.score}${g.official?'':'*'}</span>`};
+const clock=t=>{if(!t)return'';const[h,m]=t.split(':');return `${h%12||12}:${m} ${h<12?'am':'pm'}`};
+const BAND={upper:'above 9,000 ft',middle:'7,500 to 9,000 ft',lower:'below 7,500 ft'};
+let fav=[37];try{fav=JSON.parse(localStorage.getItem('fav'))||[37]}catch{}
+let st={day:0,layer:'powder',sel:0,ask:0,q:'',side:'',contour:0,summer:0};
+let S=[],C=null,T=null,draw=()=>{},fly=()=>{},tint=()=>{};
+const D=(id,d=st.day)=>C.slopes[id].days[d];
+const dayName=(i,long)=>i?new Date(C.days[i]).toLocaleDateString('en-US',{weekday:long?'long':'short'}):'Today';
+const rank=d=>[...S].sort((a,b)=>D(b.id,d).score-D(a.id,d).score);
+function badge(a){const d=DANGER[a?a.level:0];return `<span class="tag" style="background:${d[1]};color:${d[2]}">${a?d[0]+' danger':'No avalanche rating yet'}</span>`}
+function panel(){
+  const top=rank(st.day)[0],best=[0,1,2,3].map(d=>rank(d)[0]),bd=[0,1,2,3].reduce((a,b)=>D(best[b].id,b).score>D(best[a].id,a).score?b:a,0);
+  $('find').textContent=`${dayName(st.day,1)}, ${top.name} has the best powder estimate: ${D(top.id).score}.`+(bd!==st.day?` ${dayName(bd,1)} is the best day, at ${D(best[bd].id,bd).score}.`:' This is the best of the four days.');
+  $('days').innerHTML=C.days.map((t,i)=>`<button data-d="${i}" aria-pressed="${i===st.day}">${dayName(i)}<br><small>${new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</small></button>`).join('');
+  const z=C.zones.Tetons,old=(Date.now()-new Date(C.updated))/36e5,when=new Date(C.updated).toLocaleString('en-US',{timeZone:'America/Denver',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const lead=D(top.id).avalanche,r=lead&&z?z.danger.find(x=>x.valid_day===(st.day?'tomorrow':'current')):null;
+  $('avy').innerHTML=`<div class="warn"><b>${r?`Avalanche danger: ${DANGER[r.upper||0][0]} above 9,000 ft`:'No avalanche rating for this day yet'}</b>${r?`${r.middle===r.lower?`${DANGER[r.middle||0][0]} below that. `:`${DANGER[r.middle||0][0]} from 7,500 to 9,000 ft. ${DANGER[r.lower||0][0]} below. `}`:''}A high powder score does not mean a slope is safe. ${z?`<a href="${esc(z.url)}">Read the official forecast</a>`:''}</div><p class="s mut">Saved data from ${esc(when)}, Jackson time. <a href="#how">How the scores work</a>${old>18?` <b style="color:var(--ink)">This is ${Math.round(old)} hours old. Update it before you use it.</b>`:''}</p>`;
+  const q=st.q.trim().toLowerCase(),L=rank(st.day).filter(s=>(!q||s.name.toLowerCase().includes(q))&&(!st.side||s.group===st.side)).sort((a,b)=>fav.includes(b.id)-fav.includes(a.id));
+  $('rows').innerHTML=L.map(s=>{const x=D(s.id);return `<li><button class="star" data-f="${s.id}" aria-pressed="${fav.includes(s.id)}" aria-label="Keep ${esc(s.name)} at the top" title="Keep at the top"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3-5.6-3.1-5.6 3.1 1.2-6.3L3 9.600l6.300-.8z"/></svg></button><button class="slope" data-s="${s.id}"><b>${esc(s.name)}</b><i>${x.fresh} in soft, faces ${s.dir}</i><span class="nums"><span class="num" style="background:${rgb(x.score)}">${x.score}</span>${avPill(x.danger)}</span></button></li>`}).join('')||'<li><span></span><p class="mut" style="padding:14px 0;margin:0">No slope matches. Clear the search to see all slopes.</p></li>';
+  $('heads').innerHTML=`<span></span><span></span><span>Powder</span><span>Avalanche</span>`;$('star-note')?.remove();$('rows').insertAdjacentHTML('afterend',D(top.id).danger.official?'':'<p class="s mut" id="star-note" style="margin-top:8px">* Estimate. There is no official avalanche rating for this day yet.</p>');
+  detail();
+}
+const PARTS=[['Soft snow','fresh',45],['Low wind damage','wind',20],['Low sun damage','sun',20],['Cold','cold',15]];
+function sunText(s,x){const u=x.sunlight;return u.hours?`Direct sun can reach the lower part for about ${u.hours} hours, between ${clock(u.first)} and ${clock(u.last)}. The forecast has clear enough sky for about ${u.forecast} of them. At its strongest it lands at ${u.peak}% of full strength.`:'No direct sun reaches the lower part on this date. The ridges block it, or the slope faces away.'}
+const ASK={
+ 'Why this powder score?':(s,x)=>{const L=PARTS.map(([n,k,m])=>[n.toLowerCase(),m-x.parts[k],x.parts[k],m]).sort((a,b)=>b[1]-a[1]);return `${s.name} scores ${x.score} of 100, which is ${word(x.score).toLowerCase()}. It loses the most points on ${L[0][0]} (${Math.round(L[0][2])} of ${L[0][3]}), then ${L[1][0]} (${Math.round(L[1][2])} of ${L[1][3]}).\n\nAbout ${x.fresh} in of soft snow is left. The past 72 hours brought ${x.new72} in. The strongest gust in the past 24 hours was ${x.gust} mph, and wind starts to move snow at about 20 mph.`},
+ 'Does the sun hit it?':(s,x)=>`It faces ${s.dir}. ${sunText(s,x)}\n\nIt keeps ${Math.round(x.parts.sun)} of 20 points for low sun damage. ${x.pm==null?'':`By 3 pm the powder score is about ${x.pm}, compared with ${x.score} ${st.day?'at 10 am':'now'}.`}`,
+ 'Is the top wind-packed?':(s,x)=>`At the top, about ${x.packedTop}% of the recent snow was dropped by wind and is dense. Lower down it is about ${x.packedLow}%.\n\nThe top scores ${x.top} and the lower part ${x.low}. ${x.top<x.low-1?'Expect better snow lower down.':x.top>x.low+1?'The top looks better than the lower part today.':'The two parts are about the same.'}`,
+ 'Why this avalanche score?':(s,x)=>{const g=x.danger;return `It is ${g.score} of 100. ${g.official?`The official rating here is ${DANGER[x.avalanche.level][0]}, so the score starts at ${g.base}.`:`There is no official rating for this day, so this is an estimate that starts at ${g.base}.`}\n\n${g.why.map(w=>`${w[0]}: +${w[1]}`).join('\n')}\n\nThis does not say that the slope is safe. Read the official forecast before you go.`},
+ 'Which day is best?':s=>{const v=[0,1,2,3].map(d=>[D(s.id,d),d]),b=[...v].sort((a,b)=>b[0].score-a[0].score)[0];return `${dayName(b[1],1)}, with a powder score of ${b[0].score}.\n\n${v.map(([x,d])=>`${dayName(d,1)}: powder ${x.score}, avalanche ${x.danger.score}${x.danger.official?'':' (estimate)'}`).join('\n')}`},
+ 'What skis better?':(s,x)=>{const b=rank(st.day)[0];if(b===s)return `Nothing on the map scores higher ${st.day?'that day':'today'}.`;const y=D(b.id),f=PARTS.map(([n,k])=>[n.toLowerCase(),y.parts[k]-x.parts[k]]).sort((a,b)=>b[1]-a[1])[0];return `${b.name} scores ${y.score}, compared with ${x.score} here. Its biggest advantage is ${f[0]}, worth ${Math.round(f[1])} more points. It faces ${b.dir}.\n\nIts avalanche score is ${y.danger.score}, compared with ${x.danger.score} here.`}};
+let sample=null,talk=[],busy=null;
+function askPanel(s){return `<section id="ask"><b>Ask about ${esc(s.name)}</b><div class="qs" style="margin-top:8px">${Object.keys(ASK).map(q=>`<button data-q="${esc(q)}">${q}</button>`).join('')}</div>${sample?'<form id="askf"><input id="askq" maxlength="400" placeholder="Or type a question" aria-label="Type a question"><button>Ask Claude</button></form>':''}<div id="said" aria-live="polite"></div></section>`}
+function say(q,a){const d=document.createElement('div'),b=document.createElement('b'),t=document.createElement('span');d.className='said';b.textContent=q;t.textContent=a;d.append(b,t);$('said').replaceChildren(...(talk.length?[...$('said').children]:[]),d);d.scrollIntoView({block:'nearest'});return t}
+async function askClaude(s,q){busy?.abort();const me=busy=new AbortController(),out=say(q,'Thinking');const x=D(s.id),{topPart,lowPart,shelter,px,...about}=s;
+  const brief=`You explain ski slope scores on a map of Teton Pass, Wyoming. Answer in plain, short sentences, at most 120 words, no Markdown. Use only the data and method below. If they do not answer the question, say so. Never say or imply that a slope is safe or that someone should ski it. For avalanche questions, point to the official Bridger-Teton Avalanche Center forecast.\n\nMETHOD\n${$('how').innerText}\n\nSLOPE\n${JSON.stringify(about)}\n\nDAY SHOWN: ${dayName(st.day,1)} ${C.days[st.day]}. Data saved ${C.updated}\n${JSON.stringify(C.slopes[s.id].days)}\n\nALL SLOPES THIS DAY\n${rank(st.day).map(o=>`${o.name} ${o.dir}: powder ${D(o.id).score}, avalanche ${D(o.id).danger.score}`).join('; ')}`;
+  try{const r=await sample([{role:'user',content:brief+'\n\nQUESTION: '+(talk[0]?.content||q)},...talk.slice(1),...(talk.length?[{role:'user',content:q}]:[])],{signal:me.signal,cache:false,onText:({text})=>{if(!me.signal.aborted)out.textContent=text}});out.textContent=r.text;talk=[...talk,{role:'user',content:q},{role:'assistant',content:r.text}].slice(-8)}
+  catch(e){if(me.signal.aborted){out.textContent='Stopped.';return}out.textContent=e.code==='rate_limited'?'Claude is busy. Wait a minute, then ask again.':e.code==='not_granted'?'Claude does not have permission on this page. The set questions still work.':'Claude did not answer. Try again, or use a set question.'}}
+function detail(){
+  const s=S.find(x=>x.id===st.sel);$('detail').hidden=!s;$('list').hidden=!!s;if(!s)return;
+  const x=D(s.id),a=x.avalanche,g=x.danger,pos=rank(st.day).indexOf(s)+1,dl=C.slopes[s.id].daily,mx=Math.max(4,...dl.map(d=>d[1])),t0=C.days[0].slice(0,10);
+  $('detail').innerHTML=`<button class="back" id="back">Back to all slopes</button><header style="margin-top:16px"><div><h2>${esc(s.name)}</h2><span class="mut">${word(x.score)} snow, number ${pos} of ${S.length}</span></div></header>
+  <div class="two"><div><span>Powder score</span><b>${x.score}</b><span class="mut">${x.pm==null?'Higher is better':`About ${x.pm} by 3 pm`}</span></div><div style="background:${DANGER[cls(g.score)][1]};color:${DANGER[cls(g.score)][2]}"><span>Avalanche score</span><b>${g.score}</b><span>${g.official?`${DANGER[a.level][0]}, official`:'Estimate, not official'}</span></div></div>
+  <button class="main" id="askb" aria-expanded="${!!st.ask}">${st.ask?'Close questions':'Ask why it got these scores'}</button>${st.ask?askPanel(s):''}
+  <h3>Powder score parts</h3>${PARTS.map(([n,k,m])=>`<div class="bar"><span>${n}</span><div><i style="width:${x.parts[k]/m*100}%"></i></div><span>${Math.round(x.parts[k])} of ${m}</span></div>`).join('')}
+  <h3>Top and lower part</h3><div class="two"><div><span>Top third</span><b>${x.top}</b><span class="mut">${x.packedTop}% wind-packed</span></div><div><span>Lower part</span><b>${x.low}</b><span class="mut">${x.packedLow}% wind-packed</span></div></div>
+  <h3>Sun</h3><p class="s">${sunText(s,x)}</p>
+  <dl><div><dt>Soft snow left</dt><dd>${x.fresh} in</dd></div><div><dt>New snow, 24 h / 72 h</dt><dd>${x.new24} / ${x.new72} in</dd></div><div><dt>Warmest, 24 h</dt><dd>${x.tmax} °F</dd></div><div><dt>Peak gust, 24 h</dt><dd>${x.gust} mph</dd></div><div><dt>Faces</dt><dd>${s.dir} (${s.aspect}°)</dd></div><div><dt>Steepness, typical / steep parts</dt><dd>${s.slope}° / ${s.steep}°</dd></div><div><dt>Elevation</dt><dd>${s.bottom.toLocaleString()} to ${s.top.toLocaleString()} ft</dd></div><div><dt>Tree cover</dt><dd>About ${s.trees}%</dd></div></dl>
+  <h3>Avalanche score parts</h3><p>${badge(a)} ${a?BAND[a.band]:''}</p><ul class="why"><li><span>${g.official?`Official rating: ${DANGER[a.level][0]}`:'Starting point with no official rating'}</span><b>${g.base}</b></li>${g.why.map(w=>`<li><span>${esc(w[0])}</span><b>+${w[1]}</b></li>`).join('')}</ul><p class="s">${g.base+g.why.reduce((n,w)=>n+w[1],0)>g.score?`Capped at ${g.score}, the top of the range for this rating. `:''}This score does not say that a slope is safe. <a href="${esc(C.zones.Tetons?.url||'https://bridgertetonavalanchecenter.org/forecasts/#/tetons')}">Read the official forecast</a></p>
+  <h3>Snowfall by day, inches</h3><div class="days">${dl.map(d=>`<div class="${d[0]>=t0?'f':''}" title="Peak gust ${d[2]} mph">${d[1]||''}<u style="height:${d[1]/mx*70}px"></u><em>${new Date(d[0]+'T12:00').toLocaleDateString('en-US',{weekday:'narrow'})}<br>${+d[0].slice(8)}</em></div>`).join('')}</div><p class="s mut" style="margin-top:6px">Weather model values. Striped bars include forecast hours.</p>
+  ${station()}`;
+  $('back').onclick=()=>pick(0);$('askb').onclick=()=>{st.ask^=1;talk=[];busy?.abort();detail()};if(st.ask){$('ask').onclick=e=>{const q=e.target.closest('[data-q]')?.dataset.q;if(q){busy?.abort();talk=[];say(q,ASK[q](s,D(s.id)))}};if(sample)$('askf').onsubmit=e=>{e.preventDefault();const q=$('askq').value.trim();if(q){$('askq').value='';askClaude(s,q)}}}
+}
+function station(){const p=C.stations.find(s=>s.name==='Phillips Bench'),v=p&&p.depth.filter(d=>d[1]!=null),l=v&&v[v.length-1],y=v&&v[v.length-4],R=C.plots;return `<h3>Measured nearby</h3>${l?`<p class="s">Phillips Bench, 8,170 ft: ${l[1]} in snow depth on ${new Date(l[0]+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}${y?`, ${l[1]-y[1]>=0?'up':'down'} ${Math.abs(l[1]-y[1])} in over 3 days`:''}.</p>`:''}${R.length?`<p class="s">Forecaster snowfall for the next day: ${R.map(r=>`${esc(r.name)} ${r.inches[3]} in`).join(', ')}.</p>`:''}`}
+function pick(id){if(id!==st.sel){st.ask=0;talk=[];busy?.abort()}st.sel=id;detail();tint();if(id)fly(id);$('side').scrollTop=0;draw()}
+const LAY={powder:'Powder',avalanche:'Avalanche',wind:'Wind',steep:'Steepness',plain:'Snow only'};
+function key(){
+  $('layers').innerHTML=Object.entries(LAY).map(([k,v])=>`<button data-l="${k}" aria-pressed="${k===st.layer}">${v}</button>`).join('');
+  const w=C.windFrom[st.day],wn=['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(w/45)%8];
+  $('key').hidden=st.layer==='plain';
+  $('key').innerHTML={powder:`Powder score<div class="g" style="background:linear-gradient(90deg,${STOPS.map(s=>`rgb(${s[1]}) ${(s[0]-20)/.7}%`)})"></div><div class="e"><span>20 Poor</span><span>90 Excellent</span></div>`,avalanche:`Avalanche score${D(S[0].id).danger.official?'':', estimate only'}<div class="g" style="background:linear-gradient(90deg,${[1,2,3,4,5].map((c,i)=>`${DANGER[c][1]} ${i*20}% ${i*20+20}%`)})"></div><div class="e"><span>Low</span><span>Extreme</span></div><span class="mut">Does not mean safe at any color</span>`,wind:`Wind from the ${wn}, gusts to ${Math.max(...S.map(s=>D(s.id).gust))} mph<div class="g" style="background:linear-gradient(90deg,#d9772b,#eef3f8,#2a62d6)"></div><div class="e"><span>Snow removed</span><span>Snow added</span></div><span class="mut">Gusts below 20 mph move little snow</span>`,steep:`Slope angle<div class="g" style="background:linear-gradient(90deg,#f4e04d 25%,#f39a2d 25% 50%,#dc3b32 50% 75%,#7c2f9c 75%)"></div><div class="e"><span>27°</span><span>30°</span><span>35°</span><span>40°</span><span></span></div>`,plain:''}[st.layer];
+}
+const all=()=>{panel();key();tint();draw()};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.d){st.day=+d.d;all()}else if(d.l){st.layer=d.l;key();tint();draw()}else if(d.s)pick(+d.s);else if(d.f){const f=+d.f;fav=fav.includes(f)?fav.filter(x=>x!==f):[...fav,f];try{localStorage.setItem('fav',JSON.stringify(fav))}catch{}panel()}});
+$('q').oninput=e=>{st.q=e.target.value;panel()};$('side-pick').onchange=e=>{st.side=e.target.value;panel();tint();draw()};
+for(const k of['contour','summer'])$(k).onclick=()=>{st[k]^=1;$(k).setAttribute('aria-pressed',!!st[k]);tint();draw()};
+window.claude?.hot?.snapshot?.(()=>st);
+window.claude?.use?.('sample').then(f=>{sample=f;if(f&&st.ask&&st.sel)detail()}).catch(()=>{});
+$('classes').innerHTML='<tr><th>Official rating</th><th>Score range</th></tr>'+[1,2,3,4,5].map(i=>`<tr><td><span class="chip" style="background:${DANGER[i][1]};color:${DANGER[i][2]}">${DANGER[i][0]}</span></td><td>${RANGE[i].join(' to ')}</td></tr>`).join('');
+const route=()=>{const h=location.hash==='#how';$('how').hidden=!h;$('side').inert=$('map').inert=h;if(h){$('how').scrollTop=0;$('how-back').focus()}};
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#how"],#how-back');if(!a)return;e.preventDefault();try{history.pushState(null,'',a.id?location.pathname+location.search:'#how')}catch{}const h=!a.id;$('how').hidden=!h;$('side').inert=$('map').inert=h;h?($('how').scrollTop=0,$('how-back').focus()):0});
+addEventListener('popstate',route);addEventListener('hashchange',route);route();
+
+const size={'terrain.json':4.4e6,'winter.jpg':4.8e6},got={};
+async function load(u){const r=await fetch(u);if(!r.ok)throw Error(u);if(!size[u]||!r.body)return r.blob();const rd=r.body.getReader(),c=[];for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);got[u]=(got[u]||0)+value.length;const g=Object.values(got).reduce((a,b)=>a+b,0);$('prog').value=Math.min(99,g/92e3);$('loadt').textContent=`Loading terrain, ${(g/1e6).toFixed(1)} MB`}return new Blob(c)}
+const bytes=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+
+function scene(T,win){
+  const W=T.w,H=T.h,cell=T.cell,raw=new Uint16Array(bytes(T.heights).buffer),mask=bytes(T.slopes),h=new Float32Array(raw.length);for(let i=0;i<h.length;i++)h[i]=T.base+raw[i]*T.step;
+  const el=$('map'),R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio,2));el.prepend(R.domElement);
+  const cam=new THREE.PerspectiveCamera(42,1,20,60000),sc=new THREE.Scene(),ct=new THREE.OrbitControls(cam,R.domElement);
+  Object.assign(ct,{enableDamping:!matchMedia('(prefers-reduced-motion:reduce)').matches,dampingFactor:.12,maxPolarAngle:1.5,minDistance:350,maxDistance:17000,screenSpacePanning:false});
+  const X=c=>(c-(W-1)/2)*cell,Z=r=>(r-(H-1)/2)*cell,at=(x,z)=>{const c=Math.max(0,Math.min(W-2,x/cell+(W-1)/2)),r=Math.max(0,Math.min(H-2,z/cell+(H-1)/2)),i=c|0,j=r|0,u=c-i,v=r-j,k=j*W+i;return(h[k]*(1-u)+h[k+1]*u)*(1-v)+(h[k+W]*(1-u)+h[k+W+1]*u)*v};
+  const step=innerWidth<821||(navigator.hardwareConcurrency||4)<6?2:1,nx=Math.floor((W-1)/step)+1,ny=Math.floor((H-1)/step)+1,pos=new Float32Array(nx*ny*3),uv=new Float32Array(nx*ny*2),idx=new Uint32Array((nx-1)*(ny-1)*6);
+  let p=0,q=0,n=0;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=i*step,r=j*step,e=!i||!j||i===nx-1||j===ny-1;pos[p++]=X(c);pos[p++]=e?1500:h[r*W+c];pos[p++]=Z(r);uv[q++]=c/(W-1);uv[q++]=r/(H-1);if(i<nx-1&&j<ny-1){const a=j*nx+i,b=a+nx;idx[n++]=a;idx[n++]=b;idx[n++]=a+1;idx[n++]=a+1;idx[n++]=b;idx[n++]=b+1}}
+  const nd=new Uint8Array(W*H*4);for(let r=0;r<H;r++)for(let c=0;c<W;c++){const k=r*W+c,dx=(h[k+(c<W-1)]-h[k-(c>0)])/(2*cell),dz=(h[k+(r<H-1?W:0)]-h[k-(r>0?W:0)])/(2*cell),l=1/Math.hypot(dx,1,dz);nd[k*4]=(-dx*l*.5+.5)*255;nd[k*4+1]=(l*.5+.5)*255;nd[k*4+2]=(-dz*l*.5+.5)*255;nd[k*4+3]=255}
+  const tx=(d,w,hh,f,lin)=>{const t=new THREE.DataTexture(d,w,hh,f);t.magFilter=t.minFilter=lin?THREE.LinearFilter:THREE.NearestFilter;t.unpackAlignment=1;t.needsUpdate=true;return t};
+  const nT=tx(nd,W,H,THREE.RGBAFormat,1),mT=tx(mask,W,H,THREE.LuminanceFormat),lut=new Uint8Array(64*4),lT=tx(lut,64,1,THREE.RGBAFormat);
+  const photo=b=>{const t=new THREE.Texture(b);t.flipY=false;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true;return t};
+  const U={img:{value:photo(win)},nor:{value:nT},ids:{value:mT},lut:{value:lT},dim:{value:new THREE.Vector2(W,H)},layer:{value:0},contour:{value:0},sel:{value:0},wind:{value:new THREE.Vector2()},snow:{value:1}};
+  const mat=new THREE.ShaderMaterial({uniforms:U,vertexShader:`varying vec2 u;varying vec3 w;void main(){u=uv;w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform sampler2D img,nor,ids,lut;uniform vec2 dim,wind;uniform float layer,contour,sel,snow;varying vec2 u;varying vec3 w;
+  vec4 zone(vec2 q){float id=floor(texture2D(ids,(q+.5)/dim).r*255.+.5);vec4 c=texture2D(lut,vec2((id+.5)/64.,.5));return vec4(c.rgb*step(.01,c.a),id<.5?0.:c.a);}
+  float isSel(vec2 q){return sel>.5&&abs(texture2D(ids,(q+.5)/dim).r*255.-sel)<.5?1.:0.;}
+  void main(){
+    if(w.y<1840.){gl_FragColor=vec4(.33,.40,.49,1.);return;}
+    vec3 n=normalize(texture2D(nor,u).xyz*2.-1.);vec3 a=texture2D(img,u).rgb;
+    float d=max(0.,dot(n,normalize(vec3(-.55,.62,.42))));vec3 c=a*(vec3(.50,.58,.72)+vec3(.80,.73,.62)*d);
+    float deg=degrees(acos(clamp(n.y,0.,1.)));vec2 g=u*(dim-1.),b=floor(g),f=fract(g);f=f*f*(3.-2.*f);
+    vec4 z=mix(mix(zone(b),zone(b+vec2(1,0)),f.x),mix(zone(b+vec2(0,1)),zone(b+vec2(1,1)),f.x),f.y);
+    float s=mix(mix(isSel(b),isSel(b+vec2(1,0)),f.x),mix(isSel(b+vec2(0,1)),isSel(b+vec2(1,1)),f.x),f.y);
+    float lit=.62+.5*d;
+    if(layer<.5){vec3 k=z.rgb/max(z.a,.001);c=mix(c,k*lit*(.72+.38*dot(a,vec3(.33))),z.a*.86);}
+    else if(layer<1.5){float t=dot(normalize(n.xz+1e-5),wind)*smoothstep(8.,28.,deg);c=mix(c,(t>0.?vec3(.16,.38,.84):vec3(.85,.46,.16))*lit,abs(t)*.72);}
+    else if(layer<2.5){vec3 k=deg>40.?vec3(.49,.18,.61):deg>35.?vec3(.86,.23,.20):deg>30.?vec3(.95,.60,.18):vec3(.96,.88,.30);c=mix(c,k*lit,step(27.,deg)*.68);}
+    float e=smoothstep(.12,.42,s)*(1.-smoothstep(.58,.88,s));c=mix(c,vec3(.04,.09,.17),e);
+    if(contour>.5){float ft=w.y*3.28084,q=ft/100.,l=1.-smoothstep(.6,1.5,abs(fract(q-.5)-.5)/fwidth(q)),m=ft/500.,o=1.-smoothstep(1.,2.2,abs(fract(m-.5)-.5)/fwidth(m));c=mix(c,vec3(.30,.20,.14),max(l*.30,o*.6)*(1.-smoothstep(.3,.8,fwidth(q))));}
+    float fog=smoothstep(9000.,30000.,distance(cameraPosition,w));gl_FragColor=vec4(mix(c,vec3(.78,.87,.94),fog),1.);
+  }`,extensions:{derivatives:true}});
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setIndex(new THREE.BufferAttribute(idx,1));sc.add(new THREE.Mesh(geo,mat));
+  const geoXY=(lon,lat)=>[X((lon-T.west)/(T.east-T.west)*(W-1)),Z((T.north-lat)/(T.north-T.south)*(H-1))];
+  const places=[['Mount Glory',-110.9499,43.5069],['Taylor Mountain',-110.9808,43.5310],['Teton Pass',-110.9553,43.4975],['Wilson',-110.8747,43.4990],['Phillips Bench station',-110.9126,43.5169]];
+  const L=[...S.map(s=>({id:s.id,x:X(s.px[0]),z:Z(s.px[1])})),...places.map(([t,a,b])=>{const[x,z]=geoXY(a,b);return{t,x,z}})];
+  for(const l of L){l.y=at(l.x,l.z)+(l.id?25:60);l.e=document.createElement(l.id?'button':'div');l.e.className='lab'+(l.id?'':' place');if(l.id)l.e.dataset.s=l.id;else l.e.textContent=l.t;l.e.style.visibility='hidden';$('labels').append(l.e);l.v=new THREE.Vector3()}
+  const seen=l=>{const a=cam.position;for(let i=1;i<48;i++){const t=i/48,x=a.x+(l.x-a.x)*t,y=a.y+(l.y-a.y)*t,z=a.z+(l.z-a.z)*t;if(t>.985)break;if(Math.abs(x)<X(W-1)&&Math.abs(z)<Z(H-1)&&at(x,z)>y+4)return false}return true};
+  let vw=1,vh=1,need=true,tw=null;
+  function labels(){const used=[],pr=l=>l.id===st.sel&&st.sel?1e4:l.id&&fav.includes(l.id)?5e3:l.id?D(l.id).score:70;for(const l of [...L].sort((a,b)=>pr(b)-pr(a))){l.v.set(l.x,l.y,l.z).project(cam);const x=(l.v.x*.5+.5)*vw,y=(-l.v.y*.5+.5)*vh,w=l.w,B=[x-w/2-3,y-32,x+w/2+3,y];let ok=l.v.z<1&&B[0]>2&&B[2]<vw-2&&B[1]>66&&y<vh-8&&!(l.id&&st.side&&S.find(s=>s.id===l.id).group!==st.side);ok=ok&&!used.some(o=>B[0]<o[2]&&B[2]>o[0]&&B[1]<o[3]&&B[3]>o[1])&&seen(l);l.e.style.visibility=ok?'visible':'hidden';if(ok){used.push(B);l.e.style.transform=`translate(${(x-w/2).toFixed(1)}px,${(y-30).toFixed(1)}px)`}}}
+  draw=()=>{need=true};
+  tint=()=>{U.layer.value={powder:0,avalanche:0,wind:1,steep:2,plain:3}[st.layer];U.contour.value=st.contour;U.sel.value=st.sel;const w=(C.windFrom[st.day]+180)*Math.PI/180;U.wind.value.set(Math.sin(w),-Math.cos(w));lut.fill(0);for(const s of S){const c=st.layer==='avalanche'?DANGER[cls(D(s.id).danger.score)][1].match(/\w\w/g).map(h=>parseInt(h,16)):ramp(D(s.id).score);lut.set([...c,!st.side||s.group===st.side?255:0],s.id*4)}lT.needsUpdate=true;
+    for(const l of L){if(l.id){const s=S.find(s=>s.id===l.id),x=D(l.id),av=st.layer==='avalanche',v=av?x.danger.score:x.score,d=DANGER[cls(v)];l.e.innerHTML=`${esc(s.name)}<b style="background:${av?d[1]:rgb(v)}${av?';color:'+d[2]:''}">${v}</b>`;l.e.classList.toggle('on',l.id===st.sel)}l.w=l.e.offsetWidth}
+    if(st.summer&&!U.sum){U.sum={value:null};load('summer.jpg').then(b=>createImageBitmap(b)).then(b=>{U.sum.value=photo(b);tint();draw()}).catch(()=>{delete U.sum;st.summer=0;$('summer').setAttribute('aria-pressed',false)})}
+    U.win=U.win||{value:U.img.value};U.img.value=st.summer&&U.sum?.value||U.win.value};
+  const go=(pos,tar)=>{const still=matchMedia('(prefers-reduced-motion:reduce)').matches;tw={a:cam.position.clone(),b:pos,c:ct.target.clone(),d:tar,t:performance.now(),n:still?1:1100};draw()};
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  fly=id=>{const s=S.find(x=>x.id===id),x=X(s.px[0]),z=Z(s.px[1]),y=at(x,z),a=s.aspect*Math.PI/180,r=1500+(s.top-s.bottom)*.35;const px=x+Math.sin(a)*r,pz=z-Math.cos(a)*r;go(V(px,Math.max(y+r*.55,at(px,pz)+250),pz),V(x,y,z))};
+  const [hx,hz]=geoXY(-110.956,43.503),home=()=>{const k=Math.max(1,1.25/(vw/vh));go(V(hx+6900*k,2400+4700*k,hz+4300*k),V(hx,2450,hz))};
+  const zoom=k=>{const o=cam.position.clone().sub(ct.target);o.setLength(Math.max(350,Math.min(17000,o.length()*k)));go(ct.target.clone().add(o),ct.target.clone())};
+  $('home').onclick=home;$('zin').onclick=()=>zoom(.65);$('zout').onclick=()=>zoom(1.5);$('north').onclick=()=>{const o=cam.position.clone().sub(ct.target),r=Math.hypot(o.x,o.z);go(ct.target.clone().add(V(0,o.y,r)),ct.target.clone())};
+  ct.addEventListener('change',draw);ct.addEventListener('start',()=>{tw=null});
+  const ro=new ResizeObserver(()=>{vw=el.clientWidth;vh=el.clientHeight;R.setSize(vw,vh);cam.aspect=vw/vh;cam.updateProjectionMatrix();draw()});ro.observe(el);
+  vw=el.clientWidth;vh=el.clientHeight;const k0=Math.max(1,1.25/(vw/vh));cam.position.set(hx+6900*k0,2400+4700*k0,hz+4300*k0);ct.target.set(hx,2450,hz);
+  // Click a coloured slope on the terrain itself
+  let dn=null;R.domElement.addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY]);R.domElement.addEventListener('pointerup',e=>{if(!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>5)return;const b=R.domElement.getBoundingClientRect(),r=V((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2,.5).unproject(cam).sub(cam.position).normalize(),o=cam.position.clone();for(let i=0;i<4000;i++){o.addScaledVector(r,8);if(Math.abs(o.x)>=X(W-1)||Math.abs(o.z)>=Z(H-1))continue;if(at(o.x,o.z)>=o.y){const id=mask[Math.round(o.z/cell+(H-1)/2)*W+Math.round(o.x/cell+(W-1)/2)];if(id)pick(id);return}}});
+  const loop=t=>{requestAnimationFrame(loop);if(tw){const k=Math.min(1,(t-tw.t)/tw.n),e=k<0?0:k*k*(3-2*k);cam.position.lerpVectors(tw.a,tw.b,e);ct.target.lerpVectors(tw.c,tw.d,e);if(k>=1)tw=null;need=true}ct.update();if(!need)return;need=false;const g=at(cam.position.x,cam.position.z)+40;if(cam.position.y<g&&Math.abs(cam.position.x)<X(W-1)&&Math.abs(cam.position.z)<Z(H-1))cam.position.y=g;cam.lookAt(ct.target);cam.updateMatrixWorld();R.render(sc,cam);labels();$('needle').style.transform=`rotate(${Math.atan2(cam.position.x-ct.target.x,cam.position.z-ct.target.z)*180/Math.PI}deg)`};
+  tint();requestAnimationFrame(loop);window.__map={R,cam,ct,step};
+}
+async function start(prev){if(prev&&prev.layer)Object.assign(st,prev);
+  try{[S,C]=await Promise.all(['slopes.json','conditions.json'].map(async u=>JSON.parse(await(await load(u)).text())));$('q').value=st.q;$('side-pick').value=st.side;panel();key()}catch(e){$('find').textContent='The conditions data did not load. Reload the page to try again.';$('load').textContent='The map data did not load.';return}
+  try{const[t,w]=await Promise.all([load('terrain.json').then(b=>b.text()).then(JSON.parse),load('winter.jpg').then(b=>createImageBitmap(b))]);T=t;scene(t,w);document.fonts?.ready.then(()=>{tint();draw()});$('load').remove();for(const k of['contour','summer'])$(k).setAttribute('aria-pressed',!!st[k])}
+  catch(e){console.error(e);$('load').textContent='The 3D map did not start. This browser may not support WebGL. The slope list still works.'}}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start();
+}</script></body></html>

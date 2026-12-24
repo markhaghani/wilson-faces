@@ -1,0 +1,45 @@
+name: update
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"   # every 3 hours at :17
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Get weather and score each slope
+        run: python tools/refresh.py site
+      - name: Save the data
+        run: |
+          git config user.name "wilson-faces-bot"
+          git config user.email "actions@github.com"
+          git add site/conditions.json
+          git diff --cached --quiet || git commit -m "Update conditions $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase origin main
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v4
