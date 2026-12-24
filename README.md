@@ -8,6 +8,7 @@
 
 - `tools/refresh.py` gets the weather, snow and avalanche feeds, scores each slope, and writes `site/conditions.json`. It needs only Python 3.12.
 - `.github/workflows/update.yml` runs it every 3 hours, commits the data, and publishes `site/` to GitHub Pages.
+- `tools/history.py` adds each update to `data/history.sqlite`, so old scores stay available.
 - The website page shows the GitHub Pages copy, so new data does not need a website build.
 - The page's "How the scores work" section explains both scores.
 
@@ -16,6 +17,14 @@
 ```
 python3 tools/refresh.py site -v
 python3 -m http.server 8847 --directory site
+```
+
+## Read the history
+
+`data/history.sqlite` has one row for each update, slope and day. `lead` 0 is the time of the update. `lead` 1 to 3 are forecasts for 10 am. The `stations` table holds measured snow depth.
+
+```
+sqlite3 data/history.sqlite "SELECT updated, powder, avalanche FROM history WHERE slope = 'Edelweiss Bowl' AND lead = 0"
 ```
 
 ## Change the scoring

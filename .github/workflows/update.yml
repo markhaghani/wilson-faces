@@ -32,11 +32,14 @@ jobs:
         id: refresh
         continue-on-error: true   # still publish the page with the last good data
         run: python tools/refresh.py site
+      - name: Add the update to the history database
+        if: steps.refresh.outcome == 'success'
+        run: python tools/history.py site/conditions.json site/slopes.json data/history.sqlite
       - name: Save the data
         run: |
           git config user.name "wilson-faces-bot"
           git config user.email "actions@github.com"
-          git add site/conditions.json
+          git add site/conditions.json data/history.sqlite
           git diff --cached --quiet || git commit -m "Update conditions $(date -u +%Y-%m-%dT%H:%MZ)"
           git pull --rebase origin main
           git push
