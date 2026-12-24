@@ -29,6 +29,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Get weather and score each slope
+        id: refresh
+        continue-on-error: true   # still publish the page with the last good data
         run: python tools/refresh.py site
       - name: Save the data
         run: |
@@ -43,3 +45,8 @@ jobs:
           path: site
       - id: pages
         uses: actions/deploy-pages@v4
+      - name: Report a failed data update
+        if: steps.refresh.outcome == 'failure'
+        run: |
+          echo "::error::The data update failed. The page shows the last good data."
+          exit 1

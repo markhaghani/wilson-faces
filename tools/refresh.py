@@ -1,15 +1,15 @@
 """Get the live feeds and write conditions.json with a powder score for each slope and day.
 Run: python3 tools/refresh.py site"""
-import sys,json,math,urllib.request,re,html
+import sys,json,math,urllib.request,re,html,time
 from datetime import datetime,timedelta,timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor
 out=sys.argv[1]; TZ=ZoneInfo('America/Denver'); now=datetime.now(TZ).replace(tzinfo=None)
 S=json.load(open(out+'/slopes.json'))
 def get(u):
-    for k in range(3):
+    for wait in(5,20,65,0):   # a shared address can hit the per-minute limit
         try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'snow-map'}),timeout=30))
-        except Exception as e: err=e
+        except Exception as e: err=e; time.sleep(wait)
     raise SystemExit(f'Feed failed: {u.split("?")[0]}: {err}')
 j=lambda k:','.join(str(s[k]) for s in S)
 OM=f'https://api.open-meteo.com/v1/forecast?latitude={j("lat")}&longitude={j("lon")}&elevation={j("mid")}&hourly=temperature_2m,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,direct_normal_irradiance&past_days=7&forecast_days=5&timezone=America%2FDenver&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch'
