@@ -156,7 +156,7 @@ for T in days:
 st=[]
 for q in sorted(sno,key=lambda q:list(K['stations']).index(q['stationTriplet'])):
     e={d['stationElement']['elementCode']:d['values'] for d in q['data']}; st.append(dict(id=q['stationTriplet'],name=K['stations'][q['stationTriplet']][0],elev=K['stations'][q['stationTriplet']][1],depth=[[v['date'],v.get('value')] for v in e.get('SNWD',[])],water=[[v['date'],v.get('value')] for v in e.get('WTEQ',[])]))
-keep={k:K[k] for k in('name','place','link','bands','places','tz','report','peaks') if k in K}
+keep={k:K[k] for k in('name','place','zone','link','bands','places','tz','report','peaks') if k in K}
 json.dump(dict(mountain=keep,updated=datetime.now(timezone.utc).isoformat(timespec='minutes'),days=[t.isoformat(timespec='minutes') for t in days],windFrom=wind,zones=zones,plots=plots,stations=st,slopes=res),open(out+'/conditions.json','w'),separators=(',',':'))
 nm={s['id']:s for s in S}
 # The mountain menu needs only the best score of each day
