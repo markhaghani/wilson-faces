@@ -1,6 +1,6 @@
 # wilson-faces
 
-3D ski maps with a snow score for each slope or run. Shown at [markhaghani.com/ski](https://markhaghani.com/ski).
+3D ski maps with a snow quality score for each slope or run. Shown at [markhaghani.com/ski](https://markhaghani.com/ski).
 
 | Mountain | What it has |
 |---|---|
@@ -14,7 +14,7 @@
 ## How it works
 
 - `mountains.json` lists the mountains, with their area, avalanche center and snow stations.
-- `tools/refresh.py` gets the weather, snow and avalanche feeds for one mountain, scores each slope, and writes `site/m/<mountain>/conditions.json`. It needs only Python 3.12.
+- `tools/refresh.py` gets the weather, snow and avalanche feeds for one mountain, scores each slope with `tools/score.py`, and writes `site/m/<mountain>/conditions.json`. It needs only Python 3.12.
 - `tools/history.py` adds the scores to `data/history.sqlite`. Wilson Faces saves every update. A resort saves one update a day.
 - `.github/workflows/update.yml` runs both every 3 hours, commits the data, and publishes `site/` to GitHub Pages.
 - The website pages show the GitHub Pages copy, so new data does not need a website build.
@@ -31,7 +31,7 @@ Then open `http://localhost:8847/?m=jackson-hole`.
 
 ## Read the history
 
-`history` has one row for each update, slope and day. `lead` 0 is the time of the update. `lead` 1 to 3 are forecasts for 10 am. The `stations` table holds measured snow depth.
+`history` has one row for each update, slope and day. `lead` 0 is the day of the update. `lead` 1 to 3 are forecasts. `surface` is the kind of snow. `best_hour` is the local hour of the score, and it is empty when the score is for the time of the update. Both start on December 24, 2026. Before that, the score measured only powder. The `stations` table holds measured snow depth.
 
 ```
 sqlite3 data/history.sqlite "SELECT updated, score, avalanche FROM history WHERE mountain = 'wilson-faces' AND slope = 'Edelweiss Bowl' AND lead = 0"
@@ -39,7 +39,7 @@ sqlite3 data/history.sqlite "SELECT updated, score, avalanche FROM history WHERE
 
 ## Change the scoring
 
-The points are in `part()` and `danger()` in `tools/refresh.py`. If you change them, also change the "How the scores work" section in `site/index.html`.
+Snow quality is in `tools/score.py`. The avalanche score is `danger()` in `tools/refresh.py`. After a change, run `python3 tools/check.py`. The interactive guide in `site/index.html` has its own copy of the rules (`week()` and `av()`), so change it too.
 
 ## Rebuild the terrain
 

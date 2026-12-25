@@ -4,7 +4,9 @@ import sys,json,math,urllib.request,re,html,time
 from datetime import datetime,timedelta,timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor
-MID=sys.argv[1]; K=json.load(open('mountains.json'))[MID]; out='site/m/'+MID; TZ=ZoneInfo(K['tz']); now=datetime.now(TZ).replace(tzinfo=None)
+import score
+from score import run,sunday,best
+MID=sys.argv[1]; K=json.load(open('mountains.json'))[MID]; out='site/m/'+MID; TZ=ZoneInfo(K['tz']); score.TZ=TZ; now=datetime.now(TZ).replace(tzinfo=None)
 S=json.load(open(out+'/slopes.json'))
 def get(u):
     for wait in(5,20,65,0):   # a shared address can hit the per-minute limit
@@ -16,7 +18,7 @@ pts={}
 for s in S:
     s['wx']=k=(round(s['lat'],2),round(s['lon'],2),round(s['mid']/100)*100) if 'resort' in K else (s['lat'],s['lon'],s['mid']); pts.setdefault(k,len(pts))
 j=lambda i:','.join(str(k[i]) for k in pts)
-OM=f'https://api.open-meteo.com/v1/forecast?latitude={j(0)}&longitude={j(1)}&elevation={j(2)}&hourly=temperature_2m,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,direct_normal_irradiance&past_days=7&forecast_days=5&timezone={K["tz"].replace("/","%2F")}&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch'
+OM=f'https://api.open-meteo.com/v1/forecast?latitude={j(0)}&longitude={j(1)}&elevation={j(2)}&hourly=temperature_2m,snowfall,rain,wind_speed_10m,wind_direction_10m,wind_gusts_10m,direct_normal_irradiance&past_days=7&forecast_days=5&timezone={K["tz"].replace("/","%2F")}&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch'
 AV='https://api.avalanche.org/v2/public/product'
 a=(now-timedelta(days=2)).strftime('%Y-%m-%d');b=(now+timedelta(days=1)).strftime('%Y-%m-%d')
 SN=f'https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets={",".join(K["stations"])}&elements=SNWD,WTEQ&duration=DAILY&beginDate={(now-timedelta(days=9)):%Y-%m-%d}&endDate={now:%Y-%m-%d}'
@@ -39,62 +41,6 @@ if w:
             if len(v)==4 and all(re.match(r'[\d.]+ ?/',x) for x in v): plots.append(dict(name=row['heading'],inches=[float(x.split('/')[0]) for x in v],columns=[c['heading'] for c in t['columns'][0]]))
 D8=['north','northeast','east','southeast','south','southwest','west','northwest']
 BANDS=[b[:3] for b in K['bands']]
-def sunpos(t,s):
-    """Sun direction as east, north, up. t is local standard clock time."""
-    n=t.timetuple().tm_yday; dec=math.radians(-23.44*math.cos(2*math.pi*(n+10)/365)); la=math.radians(s['lat'])
-    off=TZ.utcoffset(t).total_seconds()/3600; b=2*math.pi*(n-81)/364; eot=(9.87*math.sin(2*b)-7.53*math.cos(b)-1.5*math.sin(b))/60
-    ha=math.radians(15*(t.hour+t.minute/60-off+s['lon']/15+eot-12))
-    return -math.cos(dec)*math.sin(ha),math.cos(la)*math.sin(dec)-math.sin(la)*math.cos(dec)*math.cos(ha),math.sin(la)*math.sin(dec)+math.cos(la)*math.cos(dec)*math.cos(ha)
-def sun(t,s,part):
-    """How squarely the sun hits this part, 0 to 1. Zero when a ridge blocks it."""
-    e,no,up=sunpos(t,s)
-    if up<.02: return 0
-    az=math.degrees(math.atan2(e,no))%360
-    if math.degrees(math.asin(up))<part['ridge'][round(az/10)%36]: return 0
-    sl,a=math.radians(part['slope']),math.radians(part['aspect'])
-    return max(0,e*math.sin(sl)*math.sin(a)+no*math.sin(sl)*math.cos(a)+up*math.cos(sl))
-def sunday(s,H,T):
-    """Direct sun on the lower and larger part of the slope for one date."""
-    d=T.replace(hour=0,minute=0,second=0,microsecond=0); lit=[d+timedelta(minutes=10*i) for i in range(144)]; v=[(t,sun(t,s,s['lowPart'])) for t in lit]; on=[t for t,x in v if x>0]
-    sky={x:(i or 0) for x,i in zip(H['time'],H['direct_normal_irradiance'])}
-    clear=[t for t in on if sky.get(t.strftime('%Y-%m-%dT%H:00'),0)>=120]
-    return dict(hours=round(len(on)/6,1),first=on[0].strftime('%H:%M') if on else None,last=on[-1].strftime('%H:%M') if on else None,forecast=round(len(clear)/6,1),peak=round(max(x for _,x in v)*100))
-GROOMED=5   # small bonus: a smooth surface is worth a little, but skiers break it up by mid-morning
-TOP=dict(topPart=1.6,lowPart=.6)   # wind drops most of its snow just below the ridge
-def part(s,H,T,k):
-    """Step through each hour up to T for the top third or the lower two thirds.
-    soft: snow that is still light. packed: snow that the wind dropped here, which is dense."""
-    pt=s[k]; soft=packed=wind=sunh=melt=load=0; open_=1-.6*s['trees']/100; dt=(s['wx'][2]-pt['mid'])*3.28084*3.5/1000; used=0; busy=(1/6 if s['groomed'] else 1/14 if s['hard']==3 else 1/9) if s.get('kind')=='run' else 0
-    for i,ts in enumerate(H['time']):
-        t=datetime.fromisoformat(ts)
-        if t>=T: break
-        if any(H[c][i] is None for c in('temperature_2m','snowfall','wind_gusts_10m','wind_direction_10m')): continue
-        ta,sn,g,wd=H['temperature_2m'][i]+dt,H['snowfall'][i],H['wind_gusts_10m'][i],H['wind_direction_10m'][i]
-        age=(T-t).total_seconds()/3600
-        r=1/12 if ta>32 else 1/40 if ta>26 else 1/110
-        cover=math.exp(-sn/3); wind*=cover; sunh*=cover; melt*=cover
-        soft*=math.exp(-r); used*=math.exp(-r)
-        if s.get('groomed') and t.hour==2: soft*=.6   # the night groom presses the soft snow flat
-        if busy and 9<=t.hour<16: gone=soft*(1-math.exp(-busy)); soft-=gone; used+=gone   # skiers track it out while lifts run
-        soft+=sn; packed*=math.exp(-r/2)*cover
-        q=max(0,min(.05,.0015*(g-20))); sx=pt['shelter'][round(wd/22.5)%16]; ex=max(-1,min(.6,(sx-9)/12))*open_
-        lee=max(0,ex)*TOP[k]; bare=max(0,-ex)
-        moved=soft*q*lee; packed+=moved; load+=moved if age<=72 else 0
-        soft-=soft*q*min(1,bare+.5*lee+.15*open_)          # wind removes it or presses it
-        wind+=q*(1.6*bare+1.6*lee+.5*open_)
-        sunh+=(H['direct_normal_irradiance'][i] or 0)*sun(t+timedelta(minutes=30),s,pt)*open_*max(.15,min(1,ta/28))/1000
-        melt+=max(0,ta-31)/24
-    p=dict(fresh=45*(1-math.exp(-soft/5)),cold=15*math.exp(-melt*1.2),sun=20*math.exp(-sunh*.8),wind=20*math.exp(-wind*2.2))
-    if s.get('groomed'): p['groom']=GROOMED*math.exp(-soft/2)   # new snow buries the smooth surface
-    return dict(score=sum(p.values()),parts=p,soft=soft,packed=packed,load=load,used=used)
-def run(s,H,T):
-    """One slope at one time. The slope score is one third top and two thirds lower part."""
-    a,b=part(s,H,T,'topPart'),part(s,H,T,'lowPart'); mix=lambda f:f(a)/3+f(b)*2/3
-    past=lambda n:[i for i,t in enumerate(H['time']) if 0<(T-datetime.fromisoformat(t)).total_seconds()/3600<=n]
-    L=lambda c,n:[H[c][i] for i in past(n) if H[c][i] is not None]
-    pk=lambda x:round(100*x['packed']/max(.1,x['packed']+x['soft']))
-    return dict(score=round(mix(lambda x:x['score'])),top=round(a['score']),low=round(b['score']),parts={k:round(mix(lambda x:x['parts'][k]),1) for k in a['parts']},topParts={k:round(v,1) for k,v in a['parts'].items()},lowParts={k:round(v,1) for k,v in b['parts'].items()},
-        fresh=round(mix(lambda x:x['soft']),1),**(dict(used=round(mix(lambda x:x['used']),1)) if s.get('kind')=='run' else {}),packedTop=pk(a),packedLow=pk(b),load=round(max(a['load'],b['load']),2),new24=round(sum(L('snowfall',24)),1),new72=round(sum(L('snowfall',72)),1),tmax=round(max(L('temperature_2m',24))),gust=round(max(L('wind_gusts_10m',24))))
 def avy(s,d):
     z=zones.get(s['zone'])
     if not z: return None
@@ -126,8 +72,8 @@ def danger(s,x,a):
     return dict(score=round(min(hi,lo+sum(n for _,n in why))),base=lo,official=bool(a),why=why)
 days=[(now if d==0 else (now+timedelta(days=d)).replace(hour=10,minute=0,second=0,microsecond=0)) for d in range(4)]
 def day(s,H,T,d):
-    x=run(s,H,T);inside=s.get('kind')=='run';a=None if inside else avy(s,d);pm=T.replace(hour=15,minute=0,second=0,microsecond=0)
-    return dict(x,avalanche=a,danger=None if inside else danger(s,x,a),sunlight=sunday(s,H,T),pm=run(s,H,pm)['score'] if pm>T else None)
+    x,at=best(s,H,T,d==0);inside=s.get('kind')=='run';a=None if inside else avy(s,d);pm=T.replace(hour=15,minute=0,second=0,microsecond=0)
+    return dict(x,at=at,avalanche=a,danger=None if inside else danger(s,x,a),sunlight=sunday(s,H,T),pm=run(s,H,pm)['score'] if pm>T else None)
 res={}
 wx=wx if isinstance(wx,list) else [wx]
 for s in S:
