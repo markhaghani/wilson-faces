@@ -39,7 +39,7 @@ sqlite3 data/history.sqlite "SELECT updated, score, avalanche FROM history WHERE
 
 ## Change the scoring
 
-The points are in `part()`, `groomed()` and `danger()` in `tools/refresh.py`. If you change them, also change the "How the scores work" section in `site/index.html`.
+The points are in `part()` and `danger()` in `tools/refresh.py`. If you change them, also change the "How the scores work" section in `site/index.html`.
 
 ## Rebuild the terrain
 

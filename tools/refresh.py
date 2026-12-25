@@ -59,11 +59,12 @@ def sunday(s,H,T):
     sky={x:(i or 0) for x,i in zip(H['time'],H['direct_normal_irradiance'])}
     clear=[t for t in on if sky.get(t.strftime('%Y-%m-%dT%H:00'),0)>=120]
     return dict(hours=round(len(on)/6,1),first=on[0].strftime('%H:%M') if on else None,last=on[-1].strftime('%H:%M') if on else None,forecast=round(len(clear)/6,1),peak=round(max(x for _,x in v)*100))
+GROOMED=5   # small bonus: a smooth surface is worth a little, but skiers break it up by mid-morning
 TOP=dict(topPart=1.6,lowPart=.6)   # wind drops most of its snow just below the ridge
 def part(s,H,T,k):
     """Step through each hour up to T for the top third or the lower two thirds.
     soft: snow that is still light. packed: snow that the wind dropped here, which is dense."""
-    pt=s[k]; soft=packed=wind=sunh=melt=load=0; open_=1-.6*s['trees']/100; dt=(s['wx'][2]-pt['mid'])*3.28084*3.5/1000; used=0; busy=(1/14 if s['hard']==3 else 1/9) if s.get('kind')=='run' else 0
+    pt=s[k]; soft=packed=wind=sunh=melt=load=0; open_=1-.6*s['trees']/100; dt=(s['wx'][2]-pt['mid'])*3.28084*3.5/1000; used=0; busy=(1/6 if s['groomed'] else 1/14 if s['hard']==3 else 1/9) if s.get('kind')=='run' else 0
     for i,ts in enumerate(H['time']):
         t=datetime.fromisoformat(ts)
         if t>=T: break
@@ -73,6 +74,7 @@ def part(s,H,T,k):
         r=1/12 if ta>32 else 1/40 if ta>26 else 1/110
         cover=math.exp(-sn/3); wind*=cover; sunh*=cover; melt*=cover
         soft*=math.exp(-r); used*=math.exp(-r)
+        if s.get('groomed') and t.hour==2: soft*=.6   # the night groom presses the soft snow flat
         if busy and 9<=t.hour<16: gone=soft*(1-math.exp(-busy)); soft-=gone; used+=gone   # skiers track it out while lifts run
         soft+=sn; packed*=math.exp(-r/2)*cover
         q=max(0,min(.05,.0015*(g-20))); sx=pt['shelter'][round(wd/22.5)%16]; ex=max(-1,min(.6,(sx-9)/12))*open_
@@ -83,31 +85,16 @@ def part(s,H,T,k):
         sunh+=(H['direct_normal_irradiance'][i] or 0)*sun(t+timedelta(minutes=30),s,pt)*open_*max(.15,min(1,ta/28))/1000
         melt+=max(0,ta-31)/24
     p=dict(fresh=45*(1-math.exp(-soft/5)),cold=15*math.exp(-melt*1.2),sun=20*math.exp(-sunh*.8),wind=20*math.exp(-wind*2.2))
+    if s.get('groomed'): p['groom']=GROOMED*math.exp(-soft/2)   # new snow buries the smooth surface
     return dict(score=sum(p.values()),parts=p,soft=soft,packed=packed,load=load,used=used)
-def groomed(s,H,T,k):
-    """A groomed run at one time. Machines reset the surface each night, so firm snow, refreezing and wind matter most."""
-    pt=s[k]; hard=melt=0; open_=1-.6*s['trees']/100; dt=(s['wx'][2]-pt['mid'])*3.28084*3.5/1000; new=gust=0; ta=25
-    for i,ts in enumerate(H['time']):
-        t=datetime.fromisoformat(ts)
-        if t>=T: break
-        if any(H[c][i] is None for c in('temperature_2m','snowfall','wind_gusts_10m')): continue
-        ta,sn=H['temperature_2m'][i]+dt,H['snowfall'][i]; age=(T-t).total_seconds()/3600; cover=math.exp(-sn/2)
-        hard=hard*cover+1/24; melt=melt*cover+max(0,ta-32)/24+(H['direct_normal_irradiance'][i] or 0)*sun(t+timedelta(minutes=30),s,pt)*max(0,min(1,(ta-26)/8))/4000
-        if t.hour==2: melt*=.7   # the night groom breaks up part of the crust
-        if age<=24: new+=sn
-        if age<=6: gust=max(gust,H['wind_gusts_10m'][i])
-    icy=melt*max(0,min(1,(33-ta)/5))
-    # The parts add up to 85, so soft ungroomed snow wins on a powder day
-    p=dict(surface=40*math.exp(-.05*hard-.5*icy),fresh=20*(.2+.8*(1-math.exp(-new/3))),wind=12*math.exp(-max(0,gust-20)/25*open_),temp=13*max(0,min(1,(ta+15)/25,(44-ta)/12)))
-    return dict(score=sum(p.values()),parts=p,soft=new,packed=0,load=0,used=0,icy=icy,hard=hard)
 def run(s,H,T):
     """One slope at one time. The slope score is one third top and two thirds lower part."""
-    f=groomed if s.get('groomed') else part; a,b=f(s,H,T,'topPart'),f(s,H,T,'lowPart'); mix=lambda f:f(a)/3+f(b)*2/3
+    a,b=part(s,H,T,'topPart'),part(s,H,T,'lowPart'); mix=lambda f:f(a)/3+f(b)*2/3
     past=lambda n:[i for i,t in enumerate(H['time']) if 0<(T-datetime.fromisoformat(t)).total_seconds()/3600<=n]
     L=lambda c,n:[H[c][i] for i in past(n) if H[c][i] is not None]
     pk=lambda x:round(100*x['packed']/max(.1,x['packed']+x['soft']))
     return dict(score=round(mix(lambda x:x['score'])),top=round(a['score']),low=round(b['score']),parts={k:round(mix(lambda x:x['parts'][k]),1) for k in a['parts']},topParts={k:round(v,1) for k,v in a['parts'].items()},lowParts={k:round(v,1) for k,v in b['parts'].items()},
-        fresh=round(mix(lambda x:x['soft']),1),**(dict(used=round(mix(lambda x:x['used']),1)) if s.get('kind')=='run' and not s['groomed'] else dict(icy=round(mix(lambda x:x['icy']),2),dry=round(mix(lambda x:x['hard']),1)) if s.get('groomed') else {}),packedTop=pk(a),packedLow=pk(b),load=round(max(a['load'],b['load']),2),new24=round(sum(L('snowfall',24)),1),new72=round(sum(L('snowfall',72)),1),tmax=round(max(L('temperature_2m',24))),gust=round(max(L('wind_gusts_10m',24))))
+        fresh=round(mix(lambda x:x['soft']),1),**(dict(used=round(mix(lambda x:x['used']),1)) if s.get('kind')=='run' else {}),packedTop=pk(a),packedLow=pk(b),load=round(max(a['load'],b['load']),2),new24=round(sum(L('snowfall',24)),1),new72=round(sum(L('snowfall',72)),1),tmax=round(max(L('temperature_2m',24))),gust=round(max(L('wind_gusts_10m',24))))
 def avy(s,d):
     z=zones.get(s['zone'])
     if not z: return None
