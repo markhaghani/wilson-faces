@@ -19,7 +19,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
@@ -28,18 +28,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Get weather and score each slope
+      - name: Score each mountain and save the history
         id: refresh
         continue-on-error: true   # still publish the page with the last good data
-        run: python tools/refresh.py site
-      - name: Add the update to the history database
-        if: steps.refresh.outcome == 'success'
-        run: python tools/history.py site/conditions.json site/slopes.json data/history.sqlite
+        run: |
+          failed=""
+          for m in wilson-faces jackson-hole palisades alpine; do
+            python tools/refresh.py $m && python tools/history.py $m || failed="$failed $m"
+          done
+          if [ -n "$failed" ]; then echo "::error::No new data for:$failed"; exit 1; fi
       - name: Save the data
         run: |
           git config user.name "wilson-faces-bot"
           git config user.email "actions@github.com"
-          git add site/conditions.json data/history.sqlite
+          git add site/m data/history.sqlite
           git diff --cached --quiet || git commit -m "Update conditions $(date -u +%Y-%m-%dT%H:%MZ)"
           git pull --rebase origin main
           git push

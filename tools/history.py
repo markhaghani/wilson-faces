@@ -1,35 +1,55 @@
-"""Add one conditions.json to the history database. Running it twice on the same file changes nothing.
-Run: python3 tools/history.py site/conditions.json site/slopes.json data/history.sqlite"""
+"""Add the newest scores of one mountain to the history database. Running it twice changes nothing.
+Wilson Faces saves every update. A resort has many more runs, so it saves one update a day, the first after 5 am.
+Run: python3 tools/history.py jackson-hole"""
 import sys,json,sqlite3
 from datetime import datetime
-cond,slopes,db=sys.argv[1:4]
-C=json.load(sys.stdin if cond=='-' else open(cond));S=json.load(open(slopes))
-D=sqlite3.connect(db)
+from zoneinfo import ZoneInfo
+mid=sys.argv[1];folder=f'site/m/{mid}';C=json.load(open(folder+'/conditions.json'));S=json.load(open(folder+'/slopes.json'))
+D=sqlite3.connect(sys.argv[2] if len(sys.argv)>2 else 'data/history.sqlite')
+old=D.execute("SELECT 1 FROM sqlite_master WHERE name='updates'").fetchone() and 'mountain' not in [r[1] for r in D.execute('PRAGMA table_info(updates)')]
+if old:   # the first version had only Wilson Faces
+    D.executescript("""BEGIN;DROP VIEW history;ALTER TABLE slopes RENAME TO s0;ALTER TABLE updates RENAME TO u0;ALTER TABLE scores RENAME TO c0;ALTER TABLE days RENAME TO d0;COMMIT;""")
 D.executescript("""
-CREATE TABLE IF NOT EXISTS slopes(id INTEGER PRIMARY KEY,name TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS updates(id INTEGER PRIMARY KEY,updated TEXT NOT NULL UNIQUE);  -- UTC
+CREATE TABLE IF NOT EXISTS slopes(id INTEGER PRIMARY KEY,mountain TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,UNIQUE(mountain,name));  -- kind: backcountry, outside, groomed or ungroomed
+CREATE TABLE IF NOT EXISTS updates(id INTEGER PRIMARY KEY,mountain TEXT NOT NULL,updated TEXT NOT NULL,UNIQUE(mountain,updated));  -- UTC
 -- One row for each update, slope and day shown. lead: 0 is the time of the update, 1 to 3 are forecasts for 10 am.
 CREATE TABLE IF NOT EXISTS scores(
   update_id INTEGER NOT NULL REFERENCES updates(id),slope_id INTEGER NOT NULL REFERENCES slopes(id),lead INTEGER NOT NULL,
-  powder INTEGER,powder_top INTEGER,powder_low INTEGER,soft_in REAL,packed_top_pct INTEGER,packed_low_pct INTEGER,
+  score INTEGER,top INTEGER,low INTEGER,soft_in REAL,packed_top_pct INTEGER,packed_low_pct INTEGER,
   new24_in REAL,new72_in REAL,max_temp_f INTEGER,max_gust_mph INTEGER,
-  avalanche INTEGER,avalanche_official INTEGER,danger_level INTEGER,
+  avalanche INTEGER,avalanche_official INTEGER,danger_level INTEGER,   -- empty for runs inside a resort
   PRIMARY KEY(update_id,slope_id,lead)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS days(update_id INTEGER NOT NULL REFERENCES updates(id),lead INTEGER NOT NULL,valid_at TEXT NOT NULL,wind_from_deg INTEGER,PRIMARY KEY(update_id,lead)) WITHOUT ROWID;  -- valid_at: Jackson time
+CREATE TABLE IF NOT EXISTS days(update_id INTEGER NOT NULL REFERENCES updates(id),lead INTEGER NOT NULL,valid_at TEXT NOT NULL,wind_from_deg INTEGER,PRIMARY KEY(update_id,lead)) WITHOUT ROWID;  -- valid_at: local time
 CREATE TABLE IF NOT EXISTS stations(date TEXT NOT NULL,station TEXT NOT NULL,depth_in REAL,water_in REAL,PRIMARY KEY(date,station)) WITHOUT ROWID;  -- measured
 CREATE VIEW IF NOT EXISTS history AS
-  SELECT u.updated,d.valid_at,s.lead,p.name AS slope,s.powder,s.powder_top,s.powder_low,s.soft_in,s.packed_top_pct,s.packed_low_pct,s.new24_in,s.new72_in,s.max_temp_f,s.max_gust_mph,s.avalanche,s.avalanche_official,s.danger_level
+  SELECT u.mountain,u.updated,d.valid_at,s.lead,p.name AS slope,p.kind,s.score,s.top,s.low,s.soft_in,s.packed_top_pct,s.packed_low_pct,s.new24_in,s.new72_in,s.max_temp_f,s.max_gust_mph,s.avalanche,s.avalanche_official,s.danger_level
   FROM scores s JOIN updates u ON u.id=s.update_id JOIN days d ON d.update_id=s.update_id AND d.lead=s.lead JOIN slopes p ON p.id=s.slope_id;
 """)
-when=datetime.fromisoformat(C['updated']).strftime('%Y-%m-%dT%H:%MZ')
+if old:
+    with D:
+        D.execute("INSERT INTO slopes SELECT id,'wilson-faces',name,'backcountry' FROM s0");D.execute("INSERT INTO updates SELECT id,'wilson-faces',updated FROM u0")
+        D.execute('INSERT INTO scores SELECT * FROM c0');D.execute('INSERT INTO days SELECT * FROM d0')
+        n=[D.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in('c0','scores')];assert n[0]==n[1],n
+        for t in('c0','d0','u0','s0'): D.execute('DROP TABLE '+t)
+    print('Moved the old history:',n[0],'rows')
+at=datetime.fromisoformat(C['updated']);when=at.strftime('%Y-%m-%dT%H:%MZ');tz=ZoneInfo(C['mountain']['tz']);local=at.astimezone(tz)
+resort=any(s.get('kind')=='run' for s in S);skip=None
+if D.execute('SELECT 1 FROM updates WHERE mountain=? AND updated=?',(mid,when)).fetchone(): skip='already saved'
+elif resort:
+    last=D.execute('SELECT max(updated) FROM updates WHERE mountain=?',(mid,)).fetchone()[0]
+    if last and datetime.fromisoformat(last).astimezone(tz).date()==local.date(): skip='today is already saved'
+    elif last and local.hour<5: skip='before 5 am'
 with D:   # all or nothing
-    D.executemany('INSERT INTO slopes VALUES(?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name WHERE name<>excluded.name',[(s['id'],s['name']) for s in S])
-    if D.execute('SELECT 1 FROM updates WHERE updated=?',(when,)).fetchone(): print('Already saved',when)
+    if skip: print(mid,skip)
     else:
-        u=D.execute('INSERT INTO updates(updated) VALUES(?)',(when,)).lastrowid
+        kind=lambda s:{'run':'groomed' if s.get('groomed') else 'ungroomed','outside':'outside'}.get(s.get('kind'),'backcountry')
+        D.executemany('INSERT INTO slopes(mountain,name,kind) VALUES(?,?,?) ON CONFLICT(mountain,name) DO UPDATE SET kind=excluded.kind WHERE kind<>excluded.kind',[(mid,s['name'],kind(s)) for s in S])
+        ids=dict(D.execute('SELECT name,id FROM slopes WHERE mountain=?',(mid,)));key={str(s['id']):ids[s['name']] for s in S}
+        u=D.execute('INSERT INTO updates(mountain,updated) VALUES(?,?)',(mid,when)).lastrowid
         D.executemany('INSERT INTO days VALUES(?,?,?,?)',[(u,i,t,w) for i,(t,w) in enumerate(zip(C['days'],C['windFrom']))])
-        rows=[(u,int(k),i,x['score'],x['top'],x['low'],x['fresh'],x['packedTop'],x['packedLow'],x['new24'],x['new72'],x['tmax'],x['gust'],x['danger']['score'],int(x['danger']['official']),(x['avalanche'] or {}).get('level')) for k,v in C['slopes'].items() for i,x in enumerate(v['days'])]
-        D.executemany(f"INSERT INTO scores VALUES({','.join('?'*16)})",rows);print('Saved',when,len(rows),'rows')
+        g=lambda x:x['danger'] or dict(score=None,official=None)
+        rows=[(u,key[k],i,x['score'],x['top'],x['low'],x['fresh'],x['packedTop'],x['packedLow'],x['new24'],x['new72'],x['tmax'],x['gust'],g(x)['score'],g(x)['official'],(x['avalanche'] or {}).get('level')) for k,v in C['slopes'].items() for i,x in enumerate(v['days'])]
+        D.executemany(f"INSERT INTO scores VALUES({','.join('?'*16)})",rows);print(mid,'saved',when,len(rows),'rows')
     for q in C['stations']:
         w=dict(q['water'])
         # The station can correct a value later, so keep the newest one and never replace it with a blank
